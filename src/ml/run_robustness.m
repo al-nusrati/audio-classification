@@ -1,6 +1,7 @@
-function R = run_robustness(model, testFiles, testLabels, cfg)
+function R = run_robustness(model, testFiles, testLabels, cfg, testStarts)
 %RUN_ROBUSTNESS  Accuracy vs SNR for each channel model (AWGN, Rayleigh, Nakagami-m).
 %   R = run_robustness(model, testFiles, testLabels, cfg)
+%   R = run_robustness(model, testFiles, testLabels, cfg, testStarts)
 %
 %   Corrupts each TEST clip with add_channel_noise (Role A), re-extracts features
 %   and measures accuracy. Saves:
@@ -13,17 +14,19 @@ function R = run_robustness(model, testFiles, testLabels, cfg)
     rng(cfg.seed);
 
     testFiles = string(testFiles);
+    if nargin < 5 || isempty(testStarts), testStarts = zeros(numel(testFiles), 1); end
     if numel(testFiles) > cfg.robustMaxFiles          % keep runtime sane
         pick = randperm(numel(testFiles), cfg.robustMaxFiles);
         testFiles  = testFiles(pick);
         testLabels = testLabels(pick);
+        testStarts = testStarts(pick);
     end
 
     % load clean signals once
     n = numel(testFiles);
     sigs = cell(n, 1);
     for i = 1:n
-        sigs{i} = prep_audio(testFiles(i));
+        sigs{i} = prep_audio(testFiles(i), testStarts(i));
     end
     fs = cfg.fs;
 

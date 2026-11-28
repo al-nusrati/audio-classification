@@ -34,8 +34,10 @@ Only edit files inside your own folders. If you need a change in someone else's 
 2. **MUSAN** (optional, only if the instructor approves): download from https://www.openslr.org/17/ (about 11 GB) and extract it into
    `data/raw/musan/` so that `speech/`, `music/` and `noise/` sit directly inside it.
 
-**Why MUSAN?** UrbanSound8K has no real speech class, and `street_music` is its only music class. Without MUSAN the labels are mapped as follows:
-`street_music → Music`, `children_playing → Speech`, and all other 8 classes → `Noise`.
+**Why MUSAN?** UrbanSound8K has no real speech class, and `street_music` is its only music class. MUSAN supplies proper speech and music.
+Label mapping with MUSAN (default, `cfg.useChildrenAsSpeech = false`): `street_music → Music`, and all other UrbanSound8K classes, including `children_playing`, → `Noise`. MUSAN's `speech/`, `music/` and `noise/` map to their own classes.
+MUSAN recordings are minutes long, so up to `cfg.musanSegPerFile` (5) evenly spaced 4 s windows are taken per file. All windows of one file stay in the same split, which prevents leakage.
+Without MUSAN, set `cfg.useChildrenAsSpeech = true` so that `children_playing → Speech`.
 
 ## Quick start
 

@@ -28,7 +28,9 @@ function cfg = get_config()
     cfg.classNames = {'Speech', 'Music', 'Noise'};
 
     % ---------------- Dataset ----------------
-    cfg.useChildrenAsSpeech = true;        % UrbanSound8K children_playing -> Speech
+    cfg.useChildrenAsSpeech = false;       % true only if MUSAN is NOT available
+    cfg.musanSegPerFile = 5;               % MUSAN files are minutes long -> take up to
+                                           % 5 evenly spaced 4 s windows per file
     cfg.usTrainFolds = 1:8;                % UrbanSound8K fold-based split (no leakage)
     cfg.usValFolds   = 9;
     cfg.usTestFolds  = 10;

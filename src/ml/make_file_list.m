@@ -4,6 +4,7 @@ function T = make_file_list(cfg)
 %
 %   OUTPUT: table with columns
 %     path   (string)       full path to audio file
+%     start  (double)       start time in s of the 4 s window (0 for UrbanSound8K)
 %     label  (categorical)  Speech | Music | Noise
 %     source (string)       "UrbanSound8K" | "MUSAN"
 %     split  (string)       "train" | "val" | "test"
@@ -63,7 +64,8 @@ function T = urbansound_list(usRoot, cfg)
     split(ismember(meta.fold, cfg.usTestFolds)) = "test";
 
     source = repmat("UrbanSound8K", n, 1);
-    T = table(path, label, source, split);
+    start  = zeros(n, 1);
+    T = table(path, start, label, source, split);
 end
 
 % ------------------------------------------------------------------------
@@ -74,17 +76,48 @@ function T = musan_list(muRoot, cfg)
         files = dir(fullfile(muRoot, map{k, 1}, '**', '*.wav'));
         if isempty(files), continue; end
         n = numel(files);
-        path = string(fullfile({files.folder}, {files.name})).';
-        label = repmat(map{k, 2}, n, 1);
+        fprintf('  [make_file_list] MUSAN/%s: reading durations of %d files...\n', map{k,1}, n);
 
-        r = rand(n, 1);                                  % random split per class
-        split = repmat("train", n, 1);
-        split(r >= cfg.musanSplit(1)) = "val";
-        split(r >= sum(cfg.musanSplit(1:2))) = "test";
+        % split per FILE first, so all windows of one recording stay in one split
+        r = rand(n, 1);
+        fileSplit = repmat("train", n, 1);
+        fileSplit(r >= cfg.musanSplit(1)) = "val";
+        fileSplit(r >= sum(cfg.musanSplit(1:2))) = "test";
 
-        source = repmat("MUSAN", n, 1);
-        T = [T; table(path, label, source, split)]; %#ok<AGROW>
+        P = cell(n, 1); S = cell(n, 1); L = cell(n, 1);
+        for i = 1:n
+            p = string(fullfile(files(i).folder, files(i).name));
+            try
+                info = audioinfo(p);
+            catch
+                continue
+            end
+            starts = musan_windows(info.Duration, cfg.duration, cfg.musanSegPerFile);
+            m = numel(starts);
+            P{i} = repmat(p, m, 1);
+            S{i} = starts(:);
+            L{i} = repmat(fileSplit(i), m, 1);
+        end
+
+        path   = vertcat(P{:});
+        start  = vertcat(S{:});
+        split  = vertcat(L{:});
+        label  = repmat(map{k, 2}, numel(path), 1);
+        source = repmat("MUSAN", numel(path), 1);
+        T = [T; table(path, start, label, source, split)]; %#ok<AGROW>
     end
+end
+
+% ------------------------------------------------------------------------
+function starts = musan_windows(dur, win, maxSeg)
+%MUSAN_WINDOWS  Up to maxSeg non-overlapping, evenly spaced window start times.
+    nFit = floor(dur / win);
+    if nFit < 1
+        starts = 0;                                      % short file -> padded later
+        return
+    end
+    m = min(maxSeg, nFit);
+    starts = floor(linspace(0, dur - win, m) * 100) / 100;
 end
 
 % ------------------------------------------------------------------------

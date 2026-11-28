@@ -35,7 +35,7 @@ for s = splits
         idx = T.split == s;
         doAug = (s == "train") && cfg.augment.enable;
         fprintf('  %s: %d files (augment = %d)\n', s, nnz(idx), doAug);
-        [S.X, S.y] = build_dataset(T.path(idx), T.label(idx), doAug);
+        [S.X, S.y] = build_dataset(T.path(idx), T.label(idx), doAug, T.start(idx));
         X = S.X; y = S.y; %#ok<NASGU>
         save(cacheFile, 'X', 'y');
     end
@@ -74,7 +74,7 @@ writetable(abl, fullfile(cfg.paths.tables, 'ablation.csv'));
 %% 6. Robustness
 fprintf('\n== 6. Robustness under fading + AWGN ==\n');
 testIdx = T.split == "test";
-R = run_robustness(model, T.path(testIdx), T.label(testIdx), cfg);
+R = run_robustness(model, T.path(testIdx), T.label(testIdx), cfg, T.start(testIdx));
 disp(R);
 
 fprintf('\nDone. Figures -> results/figures, tables -> results/tables\n');
