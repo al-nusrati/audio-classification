@@ -1,0 +1,27 @@
+# ---- Data (never commit audio or cached features) ----
+data/raw/*
+data/processed/*
+!data/raw/.gitkeep
+!data/processed/.gitkeep
+
+# ---- Trained models (regenerate with run_all) ----
+results/models/*
+!results/models/.gitkeep
+
+# ---- MATLAB artefacts ----
+*.mat
+*.asv
+*.autosave
+*.mex*
+slprj/
+codegen/
+*.slxc
+
+# ---- Archives / OS / editor ----
+*.zip
+*.tar.gz
+.DS_Store
+Thumbs.db
+desktop.ini
+.vscode/
+.idea/
