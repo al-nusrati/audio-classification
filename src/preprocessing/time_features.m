@@ -1,21 +1,29 @@
-function tf = time_features(x, fs)
-%TIME_FEATURES  Frame-level time-domain features, summarised per clip.
-%   tf = time_features(x, fs)
+function tf = time_features(x, Fs)
+% TIME_FEATURES calculates the time-domain features of one clip.
+% Output tf is a 1 x 6 row vector:
+%   [zcr_mean zcr_std rms_mean rms_std energy_mean energy_std]
+% Owner: Musab (Role A)
 %
-%   OUTPUT (contract): 1x6 row vector
-%     [zcr_mean zcr_std rms_mean rms_std energy_mean energy_std]
+% STUB: returns zeros(1, 6).
 %
-%   OWNER: Role A
-%   STATUS: STUB - returns zeros(1,6).
-%   TODO(Role A):
-%     cfg = get_config();
-%     Fr  = frame_signal(x, cfg.winLen, cfg.hopLen);       % 400 x 398
-%     ZCR    per frame: fraction of sign changes between consecutive samples
-%     RMS    per frame: sqrt(mean(frame.^2))
-%     Energy per frame: sum(frame.^2)
-%     Then take mean and std across frames -> 6 numbers.
-%     Report: plot ZCR / energy over time for one speech, music and noise clip.
+% TODO (Musab): replace the stub with the frame loop below.
+%   cfg = get_config();
+%   frames = frame_signal(x, cfg.winLen, cfg.hopLen);
+%   numFrames = size(frames, 2);
+%   zcr = zeros(1, numFrames);
+%   rmsValue = zeros(1, numFrames);
+%   energy = zeros(1, numFrames);
+%   for k = 1:numFrames
+%       frame = frames(:, k);
+%       zcr(k) = sum(abs(diff(sign(frame)))) / (2 * length(frame));
+%       rmsValue(k) = sqrt(mean(frame.^2));
+%       energy(k) = sum(frame.^2);
+%   end
+%   tf = [mean(zcr) std(zcr) mean(rmsValue) std(rmsValue) mean(energy) std(energy)];
+%
+% For the report, plot zcr and energy against frame time for one speech,
+% one music and one noise clip.
 
-    %#ok<*INUSD>
-    tf = zeros(1, 6);
+tf = zeros(1, 6);
+
 end

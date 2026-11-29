@@ -1,19 +1,39 @@
-function f0 = pitch_cepstrum(x, fs)
-%PITCH_CEPSTRUM  Frame-wise fundamental frequency via the real cepstrum.
-%   f0 = pitch_cepstrum(x, fs)
+function f0 = pitch_cepstrum(x, Fs)
+% PITCH_CEPSTRUM estimates the pitch of every frame using the real cepstrum.
+% Output f0 is a numFrames x 1 column vector in Hz, NaN for unvoiced frames.
+% It has the same length as pitch_autocorr so the two can be compared.
+% Owner: Rujman (Role B)
 %
-%   OUTPUT (contract): numFrames x 1 column vector of f0 in Hz, NaN if unvoiced.
-%                      Same length as pitch_autocorr so they can be compared.
+% STUB: returns NaN for every frame.
 %
-%   OWNER: Role B
-%   STATUS: STUB - returns all NaN.
-%   TODO(Role B):
-%     For each windowed frame: c = real(ifft(log(abs(fft(frame)) + eps)));
-%     search the quefrency range matching 50-500 Hz; peak quefrency q -> f0 = fs/q.
-%     Compare against pitch_autocorr on synthetic tones with known f0
-%     (clean and noisy) -> accuracy + robustness table for the report.
+% TODO (Rujman): replace the stub with the loop below.
+%   cfg = get_config();
+%   frames = frame_signal(x, cfg.winLen, cfg.hopLen);
+%   numFrames = size(frames, 2);
+%   f0 = NaN(numFrames, 1);
+%   w = hamming(cfg.winLen);
+%   minQ = round(Fs / 500);
+%   maxQ = round(Fs / 50);
+%   for k = 1:numFrames
+%       frame = frames(:, k) .* w;
+%       c = real(ifft(log(abs(fft(frame)) + eps)));
+%       [peakValue, peakIndex] = max(c(minQ+1:maxQ+1));
+%       q = minQ + peakIndex - 1;
+%       if peakValue > 0.1                       % voiced decision
+%           f0(k) = Fs / q;
+%       end
+%   end
+%
+% fft is used here for speed. It computes the same sum as DTFS.m from
+% Lab 11, without the 1/N factor: fft(x) = N * DTFS(x). Checking this on
+% one frame is a good point for the report.
+% For the comparison table, test both pitch methods on sine waves with a
+% known frequency, clean and with noise.
 
-    cfg = get_config();
-    numFrames = floor((numel(x) - cfg.winLen) / cfg.hopLen) + 1;
-    f0 = NaN(numFrames, 1); %#ok<*INUSD>
+cfg = get_config();
+frames = frame_signal(x, cfg.winLen, cfg.hopLen);
+numFrames = size(frames, 2);
+
+f0 = NaN(numFrames, 1);
+
 end

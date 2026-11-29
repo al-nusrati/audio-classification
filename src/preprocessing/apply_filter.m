@@ -1,19 +1,26 @@
-function y = apply_filter(x, fs, type)
-%APPLY_FILTER  Filter a signal with one of the project's designed filters.
-%   y = apply_filter(x, fs, type)      type: 'lpf' | 'hpf' | 'bpf'
+function y = apply_filter(x, Fs, type)
+% APPLY_FILTER filters x with one of the filters from design_filters.
+% type is 'lpf', 'hpf' or 'bpf'. y has the same size as x.
+% Owner: Musab (Role A)
 %
-%   OUTPUT (contract): y has the same size as x.
-%
-%   OWNER: Role A
-%   STATUS: WORKING WRAPPER - real behaviour depends on design_filters.m.
-%   TODO(Role A): decide filter() (causal) vs filtfilt() (zero-phase) and justify.
+% TODO (Musab): decide between filter (causal, as in the echo lab) and
+% filtfilt (zero phase) and justify the choice in the report.
 
-    persistent F
-    if isempty(F) || F.fs ~= fs
-        F = design_filters(fs);
-    end
-    if ~isfield(F, type)
-        error('apply_filter:badType', 'Unknown filter type "%s".', type);
-    end
-    y = filter(F.(type).b, F.(type).a, x);
+F = design_filters(Fs);
+
+if strcmp(type, 'lpf')
+    b = F.lpf.b;
+    a = F.lpf.a;
+elseif strcmp(type, 'hpf')
+    b = F.hpf.b;
+    a = F.hpf.a;
+elseif strcmp(type, 'bpf')
+    b = F.bpf.b;
+    a = F.bpf.a;
+else
+    error('Filter type must be lpf, hpf or bpf.');
+end
+
+y = filter(b, a, x);
+
 end

@@ -1,70 +1,70 @@
 function cfg = get_config()
-%GET_CONFIG  Single source of truth for every shared constant in the project.
-%   cfg = get_config()
-%
-%   OWNER: Role C (ML + Repo). Change values here ONLY after telling the team,
-%   because every module (A, B, C) reads from this struct.
+% GET_CONFIG returns every shared setting of the project in one struct.
+% Every file reads its settings from here, so change a value only after
+% telling the group.
+% Owner: Jawad (Role C)
 
-    % ---------------- Signal format (contract) ----------------
-    cfg.fs        = 16000;                 % Hz, all audio resampled to this
-    cfg.duration  = 4;                     % s, every clip padded/trimmed to this
-    cfg.N         = cfg.fs * cfg.duration; % samples per clip (64000)
+%% Signal format
+cfg.Fs = 16000;                          % sampling frequency (Hz)
+cfg.duration = 4;                        % clip length (seconds)
+cfg.N = cfg.Fs * cfg.duration;           % samples per clip = 64000
 
-    % ---------------- Framing (contract) ----------------
-    cfg.winLen    = round(0.025 * cfg.fs); % 25 ms -> 400 samples
-    cfg.hopLen    = round(0.010 * cfg.fs); % 10 ms -> 160 samples
-    cfg.numFrames = floor((cfg.N - cfg.winLen) / cfg.hopLen) + 1;  % 398
+%% Framing
+cfg.winLen = round(0.025 * cfg.Fs);      % 25 ms window = 400 samples
+cfg.hopLen = round(0.010 * cfg.Fs);      % 10 ms hop = 160 samples
+cfg.numFrames = floor((cfg.N - cfg.winLen) / cfg.hopLen) + 1;   % 398 frames
 
-    % ---------------- Features (contract) ----------------
-    cfg.numMFCC   = 13;
-    cfg.featGroups.mfcc  = 1:26;           % [mean(13) std(13)]
-    cfg.featGroups.time  = 27:32;          % [zcr_mu zcr_sd rms_mu rms_sd en_mu en_sd]
-    cfg.featGroups.pitch = 33:36;          % [f0_mean f0_std voiced_ratio f0_range]
-    cfg.featDim   = 36;
-    cfg.preFilter = 'hpf';                 % filter applied before feature extraction
-    cfg.pitchMethod = 'autocorr';          % 'autocorr' | 'cepstrum'
+%% Features
+cfg.numMFCC = 13;
+cfg.featDim = 36;
+cfg.mfccCols = 1:26;                     % MFCC mean (13) and std (13)
+cfg.timeCols = 27:32;                    % ZCR, RMS and energy, mean and std
+cfg.pitchCols = 33:36;                   % f0 mean, f0 std, voiced ratio, f0 range
+cfg.preFilter = 'hpf';                   % filter applied before feature extraction
+cfg.pitchMethod = 'autocorr';            % 'autocorr' or 'cepstrum'
 
-    % ---------------- Classes ----------------
-    cfg.classNames = {'Speech', 'Music', 'Noise'};
+%% Classes (label 1 = Speech, 2 = Music, 3 = Noise)
+cfg.classNames = {'Speech', 'Music', 'Noise'};
 
-    % ---------------- Dataset ----------------
-    cfg.useChildrenAsSpeech = false;       % true only if MUSAN is NOT available
-    cfg.musanSegPerFile = 5;               % MUSAN files are minutes long -> take up to
-                                           % 5 evenly spaced 4 s windows per file
-    cfg.usTrainFolds = 1:8;                % UrbanSound8K fold-based split (no leakage)
-    cfg.usValFolds   = 9;
-    cfg.usTestFolds  = 10;
-    cfg.musanSplit   = [0.8 0.1 0.1];      % random split for MUSAN files
-    cfg.maxPerClass  = struct('train', 2000, 'val', 300, 'test', 300);  % caps imbalance
-    cfg.forceRebuild = false;              % true -> ignore cached feature files
+%% Dataset
+cfg.useChildrenAsSpeech = false;         % set to true only if MUSAN is not used
+cfg.musanSegPerFile = 5;                 % 4 s windows taken from each MUSAN file
+cfg.usTrainFolds = 1:8;                  % UrbanSound8K folds for training
+cfg.usValFolds = 9;                      % UrbanSound8K fold for validation
+cfg.usTestFolds = 10;                    % UrbanSound8K fold for testing
+cfg.musanSplit = [0.8 0.1 0.1];          % train, val, test fractions of MUSAN files
+cfg.maxTrain = 2000;                     % maximum clips per class in each split
+cfg.maxVal = 300;
+cfg.maxTest = 300;
+cfg.forceRebuild = false;                % true = ignore saved feature files
 
-    % ---------------- Augmentation (train split only) ----------------
-    cfg.augment.enable    = true;
-    cfg.augment.semitones = [-2 2];
-    cfg.augment.snr       = 20;            % dB, AWGN augmentation
-    cfg.augment.maxShift  = 0.5;           % s, random circular time shift
+%% Augmentation (training set only)
+cfg.augEnable = true;
+cfg.augSemitones = [-2 2];               % pitch shifts
+cfg.augSNR = 20;                         % AWGN level (dB)
+cfg.augMaxShift = 0.5;                   % maximum time shift (seconds)
 
-    % ---------------- Model ----------------
-    cfg.mlp.layers   = [64 32];
-    cfg.mlp.lambda   = 1e-4;
-    cfg.mlp.maxIter  = 1000;
-    cfg.mlp.patience = 10;
+%% MLP classifier
+cfg.mlpLayers = [64 32];                 % hidden layer sizes
+cfg.mlpLambda = 1e-4;                    % regularisation strength
+cfg.mlpMaxIter = 1000;
+cfg.mlpPatience = 10;                    % early stopping on the validation set
 
-    % ---------------- Robustness test ----------------
-    cfg.channelModels = {'awgn', 'rayleigh', 'nakagami'};
-    cfg.nakagamiM     = 2;
-    cfg.snrList       = [0 5 10 15 20 30];
-    cfg.robustMaxFiles = 300;
+%% Robustness test
+cfg.channelModels = {'awgn', 'rayleigh', 'nakagami'};
+cfg.nakagamiM = 2;
+cfg.snrList = [0 5 10 15 20 30];         % dB
+cfg.robustMaxFiles = 300;
 
-    % ---------------- Misc ----------------
-    cfg.seed = 42;
+cfg.seed = 42;
 
-    % ---------------- Paths ----------------
-    root = fileparts(fileparts(mfilename('fullpath')));
-    cfg.paths.root      = root;
-    cfg.paths.raw       = fullfile(root, 'data', 'raw');
-    cfg.paths.processed = fullfile(root, 'data', 'processed');
-    cfg.paths.figures   = fullfile(root, 'results', 'figures');
-    cfg.paths.tables    = fullfile(root, 'results', 'tables');
-    cfg.paths.models    = fullfile(root, 'results', 'models');
+%% Folders
+rootDir = fileparts(fileparts(mfilename('fullpath')));
+cfg.rootDir = rootDir;
+cfg.rawDir = fullfile(rootDir, 'data', 'raw');
+cfg.processedDir = fullfile(rootDir, 'data', 'processed');
+cfg.figuresDir = fullfile(rootDir, 'results', 'figures');
+cfg.tablesDir = fullfile(rootDir, 'results', 'tables');
+cfg.modelsDir = fullfile(rootDir, 'results', 'models');
+
 end

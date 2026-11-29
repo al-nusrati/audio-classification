@@ -1,35 +1,40 @@
-function f = extract_features(x, fs, cfg)
-%EXTRACT_FEATURES  Full feature vector for one clip (glues Role A + Role B code).
-%   f = extract_features(x, fs, cfg)
-%
-%   OUTPUT: 1 x cfg.featDim (36) row vector, layout fixed by cfg.featGroups:
-%     1-26  : MFCC mean (13) + MFCC std (13)          <- mfcc_extract   (Role B)
-%     27-32 : ZCR / RMS / energy  mean + std          <- time_features  (Role A)
-%     33-36 : f0 mean, f0 std, voiced ratio, f0 range <- pitch_*        (Role B)
-%
-%   OWNER: Role C
+function f = extract_features(x, Fs, cfg)
+% EXTRACT_FEATURES builds the 1 x 36 feature vector of one clip.
+%   Columns 1 to 26  : MFCC mean (13) and std (13)        mfcc_extract   (Rujman)
+%   Columns 27 to 32 : ZCR, RMS and energy, mean and std  time_features  (Musab)
+%   Columns 33 to 36 : f0 mean, f0 std, voiced ratio, f0 range  pitch    (Rujman)
+% Owner: Jawad (Role C)
 
-    if nargin < 3, cfg = get_config(); end
+if nargin < 3
+    cfg = get_config();
+end
 
-    xf = apply_filter(x, fs, cfg.preFilter);
+% Filter the clip before extracting features
+xf = apply_filter(x, Fs, cfg.preFilter);
 
-    M  = mfcc_extract(xf, fs);
-    mf = [mean(M, 2).', std(M, 0, 2).'];
+% MFCC: mean and standard deviation of each coefficient over all frames
+M = mfcc_extract(xf, Fs);
+mfccMean = mean(M, 2)';
+mfccStd = std(M, 0, 2)';
 
-    tf = time_features(xf, fs);
+% Time-domain features
+tf = time_features(xf, Fs);
 
-    switch cfg.pitchMethod
-        case 'autocorr', f0 = pitch_autocorr(xf, fs);
-        case 'cepstrum', f0 = pitch_cepstrum(xf, fs);
-        otherwise, error('extract_features:pitch', 'Unknown pitch method.');
-    end
-    pf = pitch_features(f0);
+% Pitch features
+if strcmp(cfg.pitchMethod, 'cepstrum')
+    f0 = pitch_cepstrum(xf, Fs);
+else
+    f0 = pitch_autocorr(xf, Fs);
+end
+pf = pitch_features(f0);
 
-    f = [mf, tf, pf];
-    if numel(f) ~= cfg.featDim
-        error('extract_features:dim', ...
-            'Feature length %d ~= cfg.featDim %d - someone broke a contract.', ...
-            numel(f), cfg.featDim);
-    end
-    f(~isfinite(f)) = 0;
+f = [mfccMean, mfccStd, tf(:)', pf(:)'];
+
+if length(f) ~= cfg.featDim
+    error('Feature vector has %d values instead of %d.', length(f), cfg.featDim);
+end
+
+% Replace NaN or Inf values with 0
+f(~isfinite(f)) = 0;
+
 end

@@ -1,66 +1,87 @@
-function demo(audioPath, channel, snr)
-%DEMO  Live classification of a single clip (for the presentation / viva).
-%   demo                         % opens a file picker
-%   demo('clip.wav')             % classify a clean clip
-%   demo('clip.wav', 'rayleigh', 5)   % corrupt it first, then classify
-%
-%   Shows waveform, spectrogram, MFCCs and class probabilities.
-%   Requires results/models/model_all.mat (produced by run_all).
-%
-%   OWNER: Role C
+function demo(filePath, channel, snr)
+% DEMO classifies one clip and shows its waveform, spectrogram, MFCCs and
+% class scores. Used for the presentation and the viva.
+%   demo                            opens a file picker
+%   demo('clip.wav')                classifies the clean clip
+%   demo('clip.wav', 'rayleigh', 5) corrupts the clip first, then classifies it
+% Needs results/models/model_all.mat, which run_all creates.
+% Owner: Jawad (Role C)
 
-    setup_paths();
-    cfg = get_config();
+setup_paths();
+cfg = get_config();
 
-    modelFile = fullfile(cfg.paths.models, 'model_all.mat');
-    if ~isfile(modelFile)
-        error('demo:noModel', 'No trained model. Run run_all first.');
+% Load the trained model
+modelFile = fullfile(cfg.modelsDir, 'model_all.mat');
+if ~isfile(modelFile)
+    error('No trained model found. Run run_all first.');
+end
+S = load(modelFile, 'model');
+model = S.model;
+
+% Choose a file if none was given
+if nargin < 1 || isempty(filePath)
+    [fileName, folder] = uigetfile({'*.wav;*.flac;*.mp3;*.ogg', 'Audio files'});
+    if isequal(fileName, 0)
+        return;
     end
-    S = load(modelFile, 'model');
-    model = S.model;
+    filePath = fullfile(folder, fileName);
+end
 
-    if nargin < 1 || isempty(audioPath)
-        [f, p] = uigetfile({'*.wav;*.flac;*.mp3;*.ogg', 'Audio files'});
-        if isequal(f, 0), return; end
-        audioPath = fullfile(p, f);
-    end
+% Read the clip, optionally pass it through a channel
+[x, Fs] = prep_audio(filePath);
+condition = 'clean';
+if nargin >= 3
+    x = add_channel_noise(x, channel, cfg.nakagamiM, snr);
+    condition = sprintf('%s, SNR = %d dB', channel, snr);
+end
 
-    [x, fs] = prep_audio(audioPath);
-    titleExtra = 'clean';
-    if nargin >= 3
-        param = [];
-        if strcmpi(channel, 'nakagami'), param = cfg.nakagamiM; end
-        x = add_channel_noise(x, channel, param, snr);
-        titleExtra = sprintf('%s, SNR %g dB', channel, snr);
-    end
+% Classify
+f = extract_features(x, Fs, cfg);
+[yPred, scores] = predict_model(model, f);
 
-    feat = extract_features(x, fs, cfg);
-    [label, scores] = predict_model(model, feat);
+% Time vector and MFCCs for plotting
+t = (0:length(x)-1) / Fs;
+M = mfcc_extract(apply_filter(x, Fs, cfg.preFilter), Fs);
 
-    t = (0:numel(x)-1) / fs;
-    M = mfcc_extract(apply_filter(x, fs, cfg.preFilter), fs);
+figure('Name', 'Audio Classification Demo');
 
-    figure('Name', 'Audio Classification Demo', 'Color', 'w', 'Position', [100 100 1100 700]);
-    tl = tiledlayout(2, 2, 'TileSpacing', 'compact');
-    title(tl, sprintf('Prediction: %s   (%s)', string(label), titleExtra), ...
-        'FontSize', 16, 'FontWeight', 'bold');
+subplot(2,2,1);
+plot(t, x);
+grid on;
+xlabel('Time (seconds)');
+ylabel('Amplitude');
+title('Waveform');
 
-    nexttile; plot(t, x); xlabel('Time (s)'); ylabel('Amplitude');
-    title('Waveform'); xlim([0 t(end)]);
+subplot(2,2,2);
+spectrogram(x, hamming(cfg.winLen), cfg.winLen - cfg.hopLen, 512, Fs, 'yaxis');
+title('Spectrogram');
 
-    nexttile; spectrogram(x, hamming(cfg.winLen), cfg.winLen - cfg.hopLen, 512, fs, 'yaxis');
-    title('Spectrogram');
+subplot(2,2,3);
+imagesc(M);
+axis xy;
+colorbar;
+xlabel('Frame');
+ylabel('MFCC index');
+title('MFCCs');
 
-    nexttile; imagesc(M); axis xy; colorbar;
-    xlabel('Frame'); ylabel('MFCC index'); title('MFCCs');
+subplot(2,2,4);
+bar(scores);
+set(gca, 'XTickLabel', cfg.classNames);
+ylim([0 1]);
+grid on;
+ylabel('Probability');
+title('Class scores');
 
-    nexttile; bar(categorical(model.classes, model.classes), scores);
-    ylim([0 1]); ylabel('Probability'); title('Class scores');
+sgtitle(['Prediction: ', cfg.classNames{yPred}, ' (', condition, ')']);
 
-    fprintf('File: %s\nPrediction: %s\n', audioPath, string(label));
-    for k = 1:numel(model.classes)
-        fprintf('  %-7s %.3f\n', model.classes{k}, scores(k));
-    end
+% Print the result
+disp(['File: ', filePath]);
+disp(['Prediction: ', cfg.classNames{yPred}]);
+for c = 1:length(cfg.classNames)
+    fprintf('  %-7s %.3f\n', cfg.classNames{c}, scores(c));
+end
 
-    sound(x, fs);
+% Play the clip
+sound(x, Fs);
+
 end

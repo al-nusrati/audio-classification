@@ -1,38 +1,37 @@
 function y = add_channel_noise(x, model, param, snr)
-%ADD_CHANNEL_NOISE  Pass a signal through a fading channel and add AWGN.
-%   y = add_channel_noise(x, model, param, snr)
+% ADD_CHANNEL_NOISE passes a signal through a fading channel and adds AWGN.
+%   y = h * x + n
+%   model = 'awgn'     : h = 1
+%   model = 'rayleigh' : h is Rayleigh distributed with mean(h^2) = 1
+%   model = 'nakagami' : h is Nakagami-m distributed with Omega = 1, param = m
+%   n is white Gaussian noise with power Pn = Ps / 10^(snr/10)
+% y has the same size as x.
+% Owner: Musab (Role A)
 %
-%   Model:  y = h .* x + n
-%     model = 'awgn'     : h = 1
-%     model = 'rayleigh' : h ~ Rayleigh, scaled so E[h^2] = 1     (param unused, pass [])
-%     model = 'nakagami' : h ~ Nakagami-m, Omega = E[h^2] = 1     (param = m, m >= 0.5)
-%     n ~ N(0, Pn), Pn = Ps / 10^(snr/10), Ps = mean(x.^2)
+% AWGN works. Rayleigh and Nakagami are STUBS and still use h = 1.
 %
-%   OUTPUT (contract): y has the same size as x.
-%
-%   OWNER: Role A
-%   STATUS: PARTIAL - AWGN works; fading models currently use h = 1 (warning shown).
-%   TODO(Role A):
-%     - Rayleigh: h = sqrt(X1^2 + X2^2) with X1, X2 ~ N(0, 1/2)  (or raylrnd(1/sqrt(2)))
-%     - Nakagami: h = sqrt(G), G ~ Gamma(shape = m, scale = Omega/m)  (gamrnd)
-%     - Decide block fading (one h per clip / per frame) vs fast fading (h per sample)
-%       and justify it in the report.
-%     - Report: PDFs of both models + their equations.
+% TODO (Musab): replace h = 1 for the two fading models, for example
+% with one value of h for the whole clip (block fading):
+%   Rayleigh:  h = sqrt(randn^2 + randn^2) / sqrt(2);
+%   Nakagami:  h = sqrt(gamrnd(param, 1/param));
+% Decide between block fading (one h per clip) and fast fading (one h per
+% sample) and justify it in the report. Plot the PDF of both models.
 
-    Ps = mean(x.^2);
-    Pn = Ps / 10^(snr / 10);
-    n  = sqrt(Pn) * randn(size(x));
+% Signal power and the noise power needed for the requested SNR
+Ps = mean(x.^2);
+Pn = Ps / 10^(snr / 10);
+n = sqrt(Pn) * randn(size(x));
 
-    switch lower(model)
-        case 'awgn'
-            h = 1;
-        case {'rayleigh', 'nakagami'}
-            warning('add_channel_noise:stub', ...
-                '%s fading not implemented yet (Role A) - using h = 1.', model);
-            h = 1;
-        otherwise
-            error('add_channel_noise:badModel', 'Unknown model "%s".', model);
-    end
+if strcmp(model, 'awgn')
+    h = 1;
+elseif strcmp(model, 'rayleigh')
+    h = 1;          % STUB
+elseif strcmp(model, 'nakagami')
+    h = 1;          % STUB
+else
+    error('Channel model must be awgn, rayleigh or nakagami.');
+end
 
-    y = h .* x + n;
+y = h .* x + n;
+
 end

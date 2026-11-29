@@ -1,139 +1,171 @@
-function T = make_file_list(cfg)
-%MAKE_FILE_LIST  Scan data/raw, map source classes to {Speech, Music, Noise}, split.
-%   T = make_file_list(cfg)
-%
-%   OUTPUT: table with columns
-%     path   (string)       full path to audio file
-%     start  (double)       start time in s of the 4 s window (0 for UrbanSound8K)
-%     label  (categorical)  Speech | Music | Noise
-%     source (string)       "UrbanSound8K" | "MUSAN"
-%     split  (string)       "train" | "val" | "test"
-%
-%   Expected layout:
-%     data/raw/UrbanSound8K/...  (Kaggle download: UrbanSound8K.csv + fold1..fold10)
-%     data/raw/musan/{speech,music,noise}/...   (optional, if instructor approves)
-%
-%   OWNER: Role C
+function list = make_file_list(cfg)
+% MAKE_FILE_LIST finds every clip in data/raw and gives it a label and a split.
+% list.path   : cell array of file paths
+% list.start  : start time (s) of the 4 s window in each file
+% list.label  : 1 = Speech, 2 = Music, 3 = Noise
+% list.split  : cell array, 'train', 'val' or 'test'
+% list.source : cell array, 'UrbanSound8K' or 'MUSAN'
+% Owner: Jawad (Role C)
 
-    rng(cfg.seed);
-    T = table();
+rng(cfg.seed);
 
-    usRoot = fullfile(cfg.paths.raw, 'UrbanSound8K');
-    if isfolder(usRoot)
-        T = [T; urbansound_list(usRoot, cfg)];
-    end
+list.path = {};
+list.start = [];
+list.label = [];
+list.split = {};
+list.source = {};
 
-    muRoot = fullfile(cfg.paths.raw, 'musan');
-    if isfolder(muRoot)
-        T = [T; musan_list(muRoot, cfg)];
-    end
-
-    if isempty(T)
-        error('make_file_list:noData', ...
-            'No dataset found. Put UrbanSound8K in %s (see README).', usRoot);
-    end
-
-    T.label = categorical(T.label, cfg.classNames);
-    T = cap_classes(T, cfg);
+usDir = fullfile(cfg.rawDir, 'UrbanSound8K');
+if isfolder(usDir)
+    list = add_urbansound(list, usDir, cfg);
 end
 
-% ------------------------------------------------------------------------
-function T = urbansound_list(usRoot, cfg)
-    csv = dir(fullfile(usRoot, '**', 'UrbanSound8K.csv'));
-    if isempty(csv)
-        error('make_file_list:noCsv', 'UrbanSound8K.csv not found under %s', usRoot);
-    end
-    meta = readtable(fullfile(csv(1).folder, csv(1).name), 'TextType', 'string');
-
-    fold1 = dir(fullfile(usRoot, '**', 'fold1', '*.wav'));
-    if isempty(fold1)
-        error('make_file_list:noFolds', 'fold1/*.wav not found under %s', usRoot);
-    end
-    audioBase = fileparts(fold1(1).folder);          % folder that contains foldN
-
-    n = height(meta);
-    path  = fullfile(audioBase, "fold" + string(meta.fold), meta.slice_file_name);
-    label = repmat("Noise", n, 1);
-    label(meta.class == "street_music") = "Music";
-    if cfg.useChildrenAsSpeech
-        label(meta.class == "children_playing") = "Speech";
-    end
-
-    split = repmat("train", n, 1);
-    split(ismember(meta.fold, cfg.usValFolds))  = "val";
-    split(ismember(meta.fold, cfg.usTestFolds)) = "test";
-
-    source = repmat("UrbanSound8K", n, 1);
-    start  = zeros(n, 1);
-    T = table(path, start, label, source, split);
+muDir = fullfile(cfg.rawDir, 'musan');
+if isfolder(muDir)
+    list = add_musan(list, muDir, cfg);
 end
 
-% ------------------------------------------------------------------------
-function T = musan_list(muRoot, cfg)
-    map = {'speech', "Speech"; 'music', "Music"; 'noise', "Noise"};
-    T = table();
-    for k = 1:size(map, 1)
-        files = dir(fullfile(muRoot, map{k, 1}, '**', '*.wav'));
-        if isempty(files), continue; end
-        n = numel(files);
-        fprintf('  [make_file_list] MUSAN/%s: reading durations of %d files...\n', map{k,1}, n);
+if isempty(list.path)
+    error('No dataset found. Put UrbanSound8K in %s', usDir);
+end
 
-        % split per FILE first, so all windows of one recording stay in one split
-        r = rand(n, 1);
-        fileSplit = repmat("train", n, 1);
-        fileSplit(r >= cfg.musanSplit(1)) = "val";
-        fileSplit(r >= sum(cfg.musanSplit(1:2))) = "test";
+list = cap_classes(list, cfg);
 
-        P = cell(n, 1); S = cell(n, 1); L = cell(n, 1);
-        for i = 1:n
-            p = string(fullfile(files(i).folder, files(i).name));
-            try
-                info = audioinfo(p);
-            catch
-                continue
-            end
-            starts = musan_windows(info.Duration, cfg.duration, cfg.musanSegPerFile);
-            m = numel(starts);
-            P{i} = repmat(p, m, 1);
-            S{i} = starts(:);
-            L{i} = repmat(fileSplit(i), m, 1);
+end
+
+
+function list = add_urbansound(list, usDir, cfg)
+% ADD_URBANSOUND adds every UrbanSound8K clip, split by its fold number.
+% Clips cut from the same recording are always in the same fold, so using
+% the folds keeps training and test clips separate.
+
+csvFile = dir(fullfile(usDir, '**', 'UrbanSound8K.csv'));
+if isempty(csvFile)
+    error('UrbanSound8K.csv not found in %s', usDir);
+end
+meta = readtable(fullfile(csvFile(1).folder, csvFile(1).name));
+
+fold1 = dir(fullfile(usDir, '**', 'fold1', '*.wav'));
+if isempty(fold1)
+    error('fold1 folder with .wav files not found in %s', usDir);
+end
+audioDir = fileparts(fold1(1).folder);     % folder that contains fold1 to fold10
+
+for i = 1:height(meta)
+    fold = meta.fold(i);
+    className = meta.class{i};
+
+    % Label
+    if strcmp(className, 'street_music')
+        label = 2;
+    elseif strcmp(className, 'children_playing') && cfg.useChildrenAsSpeech
+        label = 1;
+    else
+        label = 3;
+    end
+
+    % Split
+    if any(fold == cfg.usValFolds)
+        split = 'val';
+    elseif any(fold == cfg.usTestFolds)
+        split = 'test';
+    else
+        split = 'train';
+    end
+
+    list.path{end+1, 1} = fullfile(audioDir, sprintf('fold%d', fold), meta.slice_file_name{i});
+    list.start(end+1, 1) = 0;
+    list.label(end+1, 1) = label;
+    list.split{end+1, 1} = split;
+    list.source{end+1, 1} = 'UrbanSound8K';
+end
+
+end
+
+
+function list = add_musan(list, muDir, cfg)
+% ADD_MUSAN adds 4 s windows from MUSAN speech, music and noise files.
+% The split is chosen once per file, so all windows of one recording stay
+% in the same split.
+
+folderNames = {'speech', 'music', 'noise'};      % labels 1, 2, 3
+
+for c = 1:3
+    files = dir(fullfile(muDir, folderNames{c}, '**', '*.wav'));
+    fprintf('  MUSAN %s: %d files\n', folderNames{c}, length(files));
+
+    for i = 1:length(files)
+        r = rand;
+        if r < cfg.musanSplit(1)
+            split = 'train';
+        elseif r < cfg.musanSplit(1) + cfg.musanSplit(2)
+            split = 'val';
+        else
+            split = 'test';
         end
 
-        path   = vertcat(P{:});
-        start  = vertcat(S{:});
-        split  = vertcat(L{:});
-        label  = repmat(map{k, 2}, numel(path), 1);
-        source = repmat("MUSAN", numel(path), 1);
-        T = [T; table(path, start, label, source, split)]; %#ok<AGROW>
-    end
-end
+        filePath = fullfile(files(i).folder, files(i).name);
+        try
+            info = audioinfo(filePath);
+        catch
+            continue;
+        end
 
-% ------------------------------------------------------------------------
-function starts = musan_windows(dur, win, maxSeg)
-%MUSAN_WINDOWS  Up to maxSeg non-overlapping, evenly spaced window start times.
-    nFit = floor(dur / win);
-    if nFit < 1
-        starts = 0;                                      % short file -> padded later
-        return
-    end
-    m = min(maxSeg, nFit);
-    starts = floor(linspace(0, dur - win, m) * 100) / 100;
-end
+        starts = musan_windows(info.Duration, cfg.duration, cfg.musanSegPerFile);
 
-% ------------------------------------------------------------------------
-function T = cap_classes(T, cfg)
-%CAP_CLASSES  Randomly subsample any (split, class) group above its cap.
-    keep = true(height(T), 1);
-    splits = ["train", "val", "test"];
-    for s = splits
-        cap = cfg.maxPerClass.(s);
-        for c = string(cfg.classNames)
-            idx = find(T.split == s & T.label == c);
-            if numel(idx) > cap
-                drop = idx(randperm(numel(idx), numel(idx) - cap));
-                keep(drop) = false;
-            end
+        for s = 1:length(starts)
+            list.path{end+1, 1} = filePath;
+            list.start(end+1, 1) = starts(s);
+            list.label(end+1, 1) = c;
+            list.split{end+1, 1} = split;
+            list.source{end+1, 1} = 'MUSAN';
         end
     end
-    T = T(keep, :);
+end
+
+end
+
+
+function starts = musan_windows(fileDuration, winDuration, maxWindows)
+% MUSAN_WINDOWS returns up to maxWindows evenly spaced window start times.
+% A file shorter than one window gives a single window at 0 (padded later).
+
+numFit = floor(fileDuration / winDuration);
+
+if numFit < 1
+    starts = 0;
+else
+    numWindows = min(maxWindows, numFit);
+    starts = linspace(0, fileDuration - winDuration, numWindows);
+    starts = floor(starts * 100) / 100;
+end
+
+end
+
+
+function list = cap_classes(list, cfg)
+% CAP_CLASSES randomly removes clips from any class that has more clips
+% than the limit for its split, so one class cannot dominate training.
+
+splitNames = {'train', 'val', 'test'};
+caps = [cfg.maxTrain cfg.maxVal cfg.maxTest];
+keep = true(length(list.path), 1);
+
+for s = 1:3
+    for c = 1:3
+        idx = find(strcmp(list.split, splitNames{s}) & list.label == c);
+        if length(idx) > caps(s)
+            order = randperm(length(idx));
+            dropIdx = idx(order(caps(s)+1:end));
+            keep(dropIdx) = false;
+        end
+    end
+end
+
+list.path = list.path(keep);
+list.start = list.start(keep);
+list.label = list.label(keep);
+list.split = list.split(keep);
+list.source = list.source(keep);
+
 end

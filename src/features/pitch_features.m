@@ -1,18 +1,24 @@
 function pf = pitch_features(f0)
-%PITCH_FEATURES  Summarise a frame-wise pitch track into clip-level features.
-%   pf = pitch_features(f0)
+% PITCH_FEATURES summarises a pitch track into four numbers.
+% Output pf is a 1 x 4 row vector:
+%   [f0_mean f0_std voiced_ratio f0_range]
+% calculated over the voiced frames only. If no frame is voiced, pf = [0 0 0 0].
+% Owner: Rujman (Role B)
 %
-%   OUTPUT (contract): 1x4 row vector
-%     [f0_mean f0_std voiced_ratio f0_range]
-%     computed over voiced frames only; if no voiced frames -> [0 0 0 0].
+% STUB: returns zeros(1, 4).
 %
-%   OWNER: Role B
-%   STATUS: STUB - returns zeros(1,4).
-%   TODO(Role B):
-%     v = f0(~isnan(f0));
-%     voiced_ratio = numel(v) / numel(f0);
-%     Why it matters: speech has a moderate voiced ratio with a gliding f0,
-%     music has stable f0 plateaus, noise is mostly unvoiced.
+% TODO (Rujman): replace the stub with
+%   voiced = f0(~isnan(f0));
+%   if isempty(voiced)
+%       pf = [0 0 0 0];
+%   else
+%       voicedRatio = length(voiced) / length(f0);
+%       pf = [mean(voiced) std(voiced) voicedRatio max(voiced) - min(voiced)];
+%   end
+%
+% Why it helps: speech has a medium voiced ratio with a gliding pitch,
+% music has steady pitch levels, noise is mostly unvoiced.
 
-    pf = zeros(1, 4); %#ok<*INUSD>
+pf = zeros(1, 4);
+
 end

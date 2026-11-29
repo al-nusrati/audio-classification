@@ -1,17 +1,20 @@
-function y = pitch_shift(x, fs, semitones)
-%PITCH_SHIFT  Shift the pitch of a signal without changing its duration.
-%   y = pitch_shift(x, fs, semitones)      e.g. semitones = +2 or -2
+function y = pitch_shift(x, Fs, semitones)
+% PITCH_SHIFT changes the pitch of a signal without changing its length.
+% semitones = +2 raises the pitch by two semitones, -2 lowers it.
+% y has the same size as x. Used by augment.m for data augmentation.
+% Owner: Rujman (Role B)
 %
-%   OUTPUT (contract): y has the same size as x. Used by augment.m (Role C).
+% STUB: returns x unchanged.
 %
-%   OWNER: Role B
-%   STATUS: STUB - returns x unchanged.
-%   TODO(Role B):
-%     Simple method: ratio = 2^(semitones/12);
-%       resample by 1/ratio (changes pitch AND length), then time-stretch back
-%       (phase vocoder / OLA) to the original length.
-%     Allowed to compare with built-in shiftPitch (Audio Toolbox) for validation,
-%     but the report should explain the algorithm.
+% TODO (Rujman): Lab 7 Part D showed that playing audio at 1.5*Fs makes it
+% higher and shorter. The same idea with resampling:
+%   ratio = 2^(semitones / 12);
+%   [p, q] = rat(1 / ratio);
+%   shifted = resample(x, p, q);      % pitch changes, length changes too
+% Then stretch the result back to length(x) without changing the pitch
+% (overlap-add or a phase vocoder) and explain the method in the report.
+% The built-in shiftPitch (Audio Toolbox) can be used to check the result.
 
-    y = x; %#ok<*INUSD>
+y = x;
+
 end

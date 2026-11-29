@@ -1,28 +1,36 @@
-function sigs = augment(x, fs, cfg)
-%AUGMENT  Create augmented copies of a clip (TRAIN SPLIT ONLY).
-%   sigs = augment(x, fs, cfg)
-%
-%   OUTPUT: 1 x K cell array of signals, same length as x. Does NOT include x.
-%     - pitch shift by each value in cfg.augment.semitones   (uses Role B's pitch_shift)
-%     - AWGN at cfg.augment.snr dB                           (uses Role A's add_channel_noise)
-%     - random circular time shift up to cfg.augment.maxShift s
-%
-%   OWNER: Role C
+function augSignals = augment(x, Fs, cfg)
+% AUGMENT makes extra copies of a training clip:
+%   pitch shifted up and down (pitch_shift, Rujman)
+%   with white noise at cfg.augSNR dB (add_channel_noise, Musab)
+%   circularly shifted in time by a random delay
+% Used for the training set only. The original clip is not included.
+% Owner: Jawad (Role C)
 
-    if nargin < 3, cfg = get_config(); end
-    sigs = {};
+if nargin < 3
+    cfg = get_config();
+end
 
-    for st = cfg.augment.semitones
-        sigs{end+1} = pitch_shift(x, fs, st); %#ok<AGROW>
+augSignals = {};
+
+% Pitch shifted copies
+for i = 1:length(cfg.augSemitones)
+    augSignals{end+1} = pitch_shift(x, Fs, cfg.augSemitones(i));
+end
+
+% Noisy copy
+augSignals{end+1} = add_channel_noise(x, 'awgn', [], cfg.augSNR);
+
+% Time shifted copy, random delay D in samples
+maxShift = round(cfg.augMaxShift * Fs);
+D = randi([-maxShift, maxShift]);
+augSignals{end+1} = circshift(x, D);
+
+% Normalise every copy so the largest sample is 1, same as prep_audio
+for i = 1:length(augSignals)
+    peak = max(abs(augSignals{i}));
+    if peak > 0
+        augSignals{i} = augSignals{i} / peak;
     end
+end
 
-    sigs{end+1} = add_channel_noise(x, 'awgn', [], cfg.augment.snr);
-
-    maxS = round(cfg.augment.maxShift * fs);
-    sigs{end+1} = circshift(x, randi([-maxS, maxS]));
-
-    for k = 1:numel(sigs)                       % keep amplitude range consistent
-        pk = max(abs(sigs{k}));
-        if pk > 0, sigs{k} = sigs{k} / pk; end
-    end
 end

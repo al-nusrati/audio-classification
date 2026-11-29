@@ -16,6 +16,15 @@ The system classifies a 4 second audio clip as Speech, Music or Noise. It uses s
 
 Each member edits only the files in their own folders. Changes to another member's files or to `get_config.m` are discussed in the group first.
 
+## Code style
+
+All code follows the style of our EE-232 lab reports so everyone can read every file:
+- Scripts start with `clear; clc; close all;` and are divided into `%%` sections.
+- Each function file holds one function, named after the file, with a one-line comment under the header saying what it does.
+- Sums are written as `for` loops, as in `DTFS.m`, `DTFT.m` and the manual convolution of Lab 5. Audio follows Lab 7: `[x, Fs] = audioread(...)`, mono with `mean(x, 2)`, time vector `t = (0:N-1)/Fs`. Filters use `filter(b, a, x)` as in the echo cancellation lab.
+- Output uses `disp` and `fprintf`. Plots use `figure`, `subplot`, `plot` or `stem`, `grid on`, `xlabel`, `ylabel` and `title`.
+- Labels are numbers: 1 = Speech, 2 = Music, 3 = Noise.
+
 ## Requirements
 
 - MATLAB R2021a or newer
@@ -70,22 +79,22 @@ Figures are saved in `results/figures/` and tables in `results/tables/`.
 
 ## Interface contracts
 
-Frame settings: 25 ms window (400 samples), 10 ms hop (160 samples), fs = 16 kHz, giving 398 frames per 4 s clip.
+Frame settings: 25 ms window (400 samples), 10 ms hop (160 samples), Fs = 16 kHz, giving 398 frames per 4 s clip.
 Shared values are in `src/get_config.m`. Shared framing is in `src/frame_signal.m`.
 
 | Function | Owner | Signature | Returns |
 |---|---|---|---|
-| `prep_audio` | A | `[x, fs] = prep_audio(path, startSec)` | 64000 x 1, fs = 16000, peak at most 1 |
-| `design_filters` | A | `F = design_filters(fs)` | struct with `.lpf`, `.hpf`, `.bpf`, each with `.b` and `.a` |
-| `apply_filter` | A | `y = apply_filter(x, fs, type)` | same size as x |
-| `time_features` | A | `tf = time_features(x, fs)` | 1 x 6: `[zcr_mu zcr_sd rms_mu rms_sd en_mu en_sd]` |
+| `prep_audio` | A | `[x, Fs] = prep_audio(filePath, startSec)` | 64000 x 1, Fs = 16000, peak at most 1 |
+| `design_filters` | A | `F = design_filters(Fs)` | struct with `.lpf`, `.hpf`, `.bpf`, each with `.b` and `.a` |
+| `apply_filter` | A | `y = apply_filter(x, Fs, type)` | same size as x |
+| `time_features` | A | `tf = time_features(x, Fs)` | 1 x 6: `[zcr_mu zcr_sd rms_mu rms_sd en_mu en_sd]` |
 | `add_channel_noise` | A | `y = add_channel_noise(x, model, param, snr)` | same size as x; model is `awgn`, `rayleigh` or `nakagami` |
-| `pitch_autocorr` | B | `f0 = pitch_autocorr(x, fs)` | 398 x 1, Hz, NaN for unvoiced frames |
-| `pitch_cepstrum` | B | `f0 = pitch_cepstrum(x, fs)` | 398 x 1, Hz, NaN for unvoiced frames |
+| `pitch_autocorr` | B | `f0 = pitch_autocorr(x, Fs)` | 398 x 1, Hz, NaN for unvoiced frames |
+| `pitch_cepstrum` | B | `f0 = pitch_cepstrum(x, Fs)` | 398 x 1, Hz, NaN for unvoiced frames |
 | `pitch_features` | B | `pf = pitch_features(f0)` | 1 x 4: `[mean std voiced_ratio range]` |
-| `pitch_shift` | B | `y = pitch_shift(x, fs, semitones)` | same size as x |
-| `mfcc_extract` | B | `M = mfcc_extract(x, fs)` | 13 x 398 |
-| `extract_features` | C | `f = extract_features(x, fs, cfg)` | 1 x 36 |
-| `build_dataset` | C | `[X, y] = build_dataset(files, labels, doAugment, starts)` | N x 36 features, N x 1 categorical labels |
+| `pitch_shift` | B | `y = pitch_shift(x, Fs, semitones)` | same size as x |
+| `mfcc_extract` | B | `M = mfcc_extract(x, Fs)` | 13 x 398 |
+| `extract_features` | C | `f = extract_features(x, Fs, cfg)` | 1 x 36 |
+| `build_dataset` | C | `[X, y] = build_dataset(filePaths, labels, doAugment, starts)` | one row of 36 features per clip, labels 1, 2 or 3 |
 
 Feature vector layout (36 values): columns 1 to 26 are MFCC mean and standard deviation, 27 to 32 are time features, 33 to 36 are pitch features.
