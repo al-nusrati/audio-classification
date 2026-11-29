@@ -1,146 +1,91 @@
-# Audio Classification — Speech / Music / Noise
+# Audio Classification: Speech, Music and Noise
 
-**Course:** Signals and Systems Lab (46-CE), NUST CEME, Fall 2026
-**Deadline:** 15 Dec 2026. Hard copy + soft copy of the report, plus zipped source uploaded to LMS.
-**Marks:** Task 50 · Report 20 · Individual Viva 30
+Course: Signals and Systems Lab (46-CE), NUST CEME, Fall 2026
+Deadline: 15 Dec 2026. Hard copy and soft copy of the report, plus zipped source uploaded to LMS.
+Marks: Task 50, Report 20, Individual Viva 30
 
-The system classifies a 4-second audio clip as **Speech**, **Music** or **Noise**. It uses classical signal-processing features (filtering, ZCR/RMS/energy, pitch, MFCC) and a neural-network classifier. It also measures how well the classifier holds up under Rayleigh and Nakagami-m fading plus AWGN.
+The system classifies a 4 second audio clip as Speech, Music or Noise. It uses signal processing features (filtering, ZCR, RMS, energy, pitch, MFCC) and a neural network classifier, and it measures how well the classifier performs under Rayleigh and Nakagami-m fading with AWGN.
 
----
+## Team
 
-## Team & ownership
-
-| Role | Owner | Folders | Owns |
+| Role | Member | Folders | Responsibilities |
 |---|---|---|---|
-| **A — Signal Processing & Channel** | _name_ | `src/preprocessing/`, `src/channel/` | Loading/normalisation, LPF/HPF/BPF design, ZCR/RMS/energy, Rayleigh & Nakagami-m + AWGN |
-| **B — Pitch & Spectral Features** | _name_ | `src/features/` | Autocorrelation + cepstrum pitch, pitch comparison, pitch shifting, MFCC from scratch, **report compilation** |
-| **C — ML Lead + Repo Owner** | Jawad Ahmed (@al-nusrati) | `src/ml/`, `scripts/`, `tests/`, `src/*.m` | Dataset & labels, augmentation, MLP, evaluation, ablation, robustness runs, integration, demo, repo, final zip |
+| A: Signal Processing and Channel | Musab | `src/preprocessing/`, `src/channel/` | Loading and normalisation, LPF/HPF/BPF design, ZCR/RMS/energy, Rayleigh and Nakagami-m fading with AWGN |
+| B: Pitch and Spectral Features | Rujman | `src/features/` | Autocorrelation and cepstrum pitch detection, pitch method comparison, pitch shifting, MFCC implementation, report compilation |
+| C: ML and Repository | Jawad Ahmed (@al-nusrati) | `src/ml/`, `scripts/`, `tests/`, `src/*.m` | Dataset and labels, augmentation, MLP classifier, evaluation, ablation, robustness runs, integration, demo, repository, final submission |
 
-Only edit files inside your own folders. If you need a change in someone else's file or in `get_config.m`, raise it in the group first.
-
----
+Each member edits only the files in their own folders. Changes to another member's files or to `get_config.m` are discussed in the group first.
 
 ## Requirements
 
 - MATLAB R2021a or newer
 - Signal Processing Toolbox
-- Audio Toolbox (only for the built-in `mfcc` placeholder; not needed once Role B's own MFCC lands)
+- Audio Toolbox (used by the temporary built-in `mfcc` call until the MFCC implementation in `src/features/` replaces it)
 - Statistics and Machine Learning Toolbox (`fitcnet`)
 
-## Data setup (not committed — `data/` is gitignored)
+## Data setup
 
-1. **UrbanSound8K** (required): download from Kaggle (`chrisfilo/urbansound8k`) and extract it into
-   `data/raw/UrbanSound8K/`. Any layout works as long as `UrbanSound8K.csv` and `fold1 … fold10` are somewhere inside that folder.
-2. **MUSAN** (optional, only if the instructor approves): download from https://www.openslr.org/17/ (about 11 GB) and extract it into
-   `data/raw/musan/` so that `speech/`, `music/` and `noise/` sit directly inside it.
+The `data/` folder is not committed.
 
-**Why MUSAN?** UrbanSound8K has no real speech class, and `street_music` is its only music class. MUSAN supplies proper speech and music.
-Label mapping with MUSAN (default, `cfg.useChildrenAsSpeech = false`): `street_music → Music`, and all other UrbanSound8K classes, including `children_playing`, → `Noise`. MUSAN's `speech/`, `music/` and `noise/` map to their own classes.
-MUSAN recordings are minutes long, so up to `cfg.musanSegPerFile` (5) evenly spaced 4 s windows are taken per file. All windows of one file stay in the same split, which prevents leakage.
-Without MUSAN, set `cfg.useChildrenAsSpeech = true` so that `children_playing → Speech`.
+1. UrbanSound8K: download from Kaggle (`chrisfilo/urbansound8k`) and extract into `data/raw/UrbanSound8K/`. The code finds `UrbanSound8K.csv` and the `fold1` to `fold10` folders anywhere inside that folder.
+2. MUSAN: download from https://www.openslr.org/17/ (about 11 GB) and extract into `data/raw/musan/` so that `speech/`, `music/` and `noise/` are directly inside it.
 
-## Quick start
+UrbanSound8K has no speech class and only one music class (`street_music`), so MUSAN is used for speech and music.
+
+Label mapping:
+- UrbanSound8K `street_music` is Music. All other UrbanSound8K classes, including `children_playing`, are Noise.
+- MUSAN `speech/`, `music/` and `noise/` map to Speech, Music and Noise.
+
+MUSAN recordings are several minutes long, so up to 5 evenly spaced 4 second windows are taken from each file (`cfg.musanSegPerFile`). All windows from one file are kept in the same split to prevent leakage between training and testing. UrbanSound8K is split by its folds: folds 1 to 8 for training, fold 9 for validation and fold 10 for testing.
+
+## Running
 
 ```matlab
 cd scripts
-setup_paths          % adds src/, scripts/, tests/ to the path
-test_contracts       % every module returns the agreed shapes?
-run_all              % file list -> features -> train -> evaluate -> ablation -> robustness
-demo                 % pick a clip, see prediction (needs run_all first)
-demo('clip.wav', 'rayleigh', 5)   % same, but corrupted at 5 dB SNR
+setup_paths                       % adds src/, scripts/ and tests/ to the path
+test_contracts                    % checks that every function returns the agreed sizes
+run_all                           % file list, features, training, evaluation, ablation, robustness
+demo                              % classify a chosen clip (run run_all first)
+demo('clip.wav', 'rayleigh', 5)   % classify a clip after Rayleigh fading at 5 dB SNR
 ```
 
-Features are cached in `data/processed/features_<split>.mat`. After a teammate merges a real implementation, set `cfg.forceRebuild = true` once, or delete the cache files.
+Extracted features are saved in `data/processed/features_<split>.mat` and reused on later runs. When a feature function changes, set `cfg.forceRebuild = true` once or delete these files.
 
----
+Figures are saved in `results/figures/` and tables in `results/tables/`.
 
 ## Pipeline
 
-```
-Raw audio file
- → prep_audio.m        (A)  mono, 16 kHz, 4 s, normalised          → x (64000 x 1)
- → apply_filter.m      (A)  pre-filter cfg.preFilter (HPF)          → xf
- ├→ mfcc_extract.m     (B)  13 x 398 MFCC matrix → mean + std       → 26 values
- ├→ time_features.m    (A)  ZCR / RMS / energy mean + std          → 6 values
- └→ pitch_autocorr.m   (B)  f0 track → pitch_features.m (B)         → 4 values
- → extract_features.m  (C)  concatenate                             → 1 x 36 feature vector
- → build_dataset.m     (C)  all files (+ augment.m on train)        → X, y  (cached .mat)
- → train_model.m       (C)  standardise + MLP [64 32] (fitcnet)     → model
- → evaluate_model.m    (C)  confusion matrix, P/R/F1                → results/
- → run_robustness.m    (C)  add_channel_noise.m (A) at SNR sweep    → accuracy-vs-SNR plot
- → demo.m              (C)  single-clip live prediction             → viva demo
-```
+1. `prep_audio.m` (A): converts the file to mono, resamples to 16 kHz, pads or trims to 4 s and normalises. Output: 64000 x 1 signal.
+2. `apply_filter.m` (A): applies the pre-filter set in `cfg.preFilter` (high-pass).
+3. Feature extraction on the filtered signal:
+   - `mfcc_extract.m` (B): 13 x 398 MFCC matrix, summarised as mean and standard deviation (26 values).
+   - `time_features.m` (A): ZCR, RMS and energy, mean and standard deviation (6 values).
+   - `pitch_autocorr.m` and `pitch_features.m` (B): pitch track summarised into 4 values.
+4. `extract_features.m` (C): joins the three groups into one 1 x 36 feature vector.
+5. `build_dataset.m` (C): builds the feature matrix for every clip, with `augment.m` applied to the training set.
+6. `train_model.m` (C): standardises the features and trains an MLP with hidden layers [64 32].
+7. `evaluate_model.m` (C): confusion matrix, precision, recall and F1 on the test set.
+8. `run_robustness.m` (C): adds fading and AWGN with `add_channel_noise.m` (A) over a range of SNR values and plots accuracy against SNR.
+9. `demo.m` (C): classifies a single clip and shows its waveform, spectrogram, MFCCs and class scores.
 
-## Interface contracts (do not change without telling the team)
+## Interface contracts
 
-Frame settings: **25 ms window (400 samples), 10 ms hop (160), fs = 16 kHz → 398 frames per 4 s clip.**
-Shared values live in `src/get_config.m`. Shared framing lives in `src/frame_signal.m`.
+Frame settings: 25 ms window (400 samples), 10 ms hop (160 samples), fs = 16 kHz, giving 398 frames per 4 s clip.
+Shared values are in `src/get_config.m`. Shared framing is in `src/frame_signal.m`.
 
 | Function | Owner | Signature | Returns |
 |---|---|---|---|
-| `prep_audio` | A | `[x, fs] = prep_audio(path)` | 64000 x 1, fs = 16000, peak ≤ 1 |
-| `design_filters` | A | `F = design_filters(fs)` | struct `.lpf .hpf .bpf`, each `.b .a` |
+| `prep_audio` | A | `[x, fs] = prep_audio(path, startSec)` | 64000 x 1, fs = 16000, peak at most 1 |
+| `design_filters` | A | `F = design_filters(fs)` | struct with `.lpf`, `.hpf`, `.bpf`, each with `.b` and `.a` |
 | `apply_filter` | A | `y = apply_filter(x, fs, type)` | same size as x |
-| `time_features` | A | `tf = time_features(x, fs)` | 1 x 6 `[zcr_mu zcr_sd rms_mu rms_sd en_mu en_sd]` |
-| `add_channel_noise` | A | `y = add_channel_noise(x, model, param, snr)` | same size as x; model `awgn`/`rayleigh`/`nakagami` |
-| `pitch_autocorr` | B | `f0 = pitch_autocorr(x, fs)` | 398 x 1, Hz, NaN = unvoiced |
-| `pitch_cepstrum` | B | `f0 = pitch_cepstrum(x, fs)` | 398 x 1, Hz, NaN = unvoiced |
-| `pitch_features` | B | `pf = pitch_features(f0)` | 1 x 4 `[mean std voiced_ratio range]` |
+| `time_features` | A | `tf = time_features(x, fs)` | 1 x 6: `[zcr_mu zcr_sd rms_mu rms_sd en_mu en_sd]` |
+| `add_channel_noise` | A | `y = add_channel_noise(x, model, param, snr)` | same size as x; model is `awgn`, `rayleigh` or `nakagami` |
+| `pitch_autocorr` | B | `f0 = pitch_autocorr(x, fs)` | 398 x 1, Hz, NaN for unvoiced frames |
+| `pitch_cepstrum` | B | `f0 = pitch_cepstrum(x, fs)` | 398 x 1, Hz, NaN for unvoiced frames |
+| `pitch_features` | B | `pf = pitch_features(f0)` | 1 x 4: `[mean std voiced_ratio range]` |
 | `pitch_shift` | B | `y = pitch_shift(x, fs, semitones)` | same size as x |
 | `mfcc_extract` | B | `M = mfcc_extract(x, fs)` | 13 x 398 |
 | `extract_features` | C | `f = extract_features(x, fs, cfg)` | 1 x 36 |
-| `build_dataset` | C | `[X, y] = build_dataset(files, labels, doAug)` | N x 36, N x 1 categorical |
+| `build_dataset` | C | `[X, y] = build_dataset(files, labels, doAugment, starts)` | N x 36 features, N x 1 categorical labels |
 
-**Feature vector layout (36):** `1–26` MFCC mean/std · `27–32` time features · `33–36` pitch features.
-
-## Implementation status
-
-| File | Status |
-|---|---|
-| `prep_audio`, `apply_filter` | ✅ working baseline (A to review and justify) |
-| `design_filters` | ⬜ stub — identity filters |
-| `time_features` | ⬜ stub — zeros |
-| `add_channel_noise` | 🟨 AWGN works; Rayleigh/Nakagami fading still stubbed |
-| `pitch_autocorr`, `pitch_cepstrum`, `pitch_features`, `pitch_shift` | ⬜ stubs |
-| `mfcc_extract` | 🟨 placeholder using built-in `mfcc` — must be replaced by a from-scratch version |
-| everything in `src/ml/`, `scripts/`, `tests/` | ✅ implemented |
-
-The whole pipeline already runs end to end on the stubs. Stubbed feature groups are zeros, so they are skipped automatically in the ablation.
-
----
-
-## Git workflow
-
-- `main` is protected. Nobody pushes to it directly.
-- One branch per role: `feat/preprocessing` (A), `feat/features` (B), `feat/ml` (C).
-- Before opening a PR: `setup_paths; test_contracts` must print **0 failed**.
-- Role C reviews and merges. Keep PRs small, one function or feature per PR.
-- Commit messages: `A: butterworth HPF + freqz plot`, `B: cepstrum pitch`, `C: ablation table`.
-
-```bash
-git checkout -b feat/preprocessing
-# ...work...
-git add src/preprocessing
-git commit -m "A: implement time_features (ZCR/RMS/energy)"
-git push -u origin feat/preprocessing     # then open a PR on GitHub
-```
-
-Never commit audio files, `.mat` files or anything in `data/`. The `.gitignore` already blocks them.
-
-## Timeline
-
-| Dates | A | B | C |
-|---|---|---|---|
-| Nov 29–30 | Read up on filters/fading | Read up on pitch/MFCC | Repo, stubs, dataset confirmation, download |
-| Dec 1–5 | Prep, filters, time features | Both pitch methods, MFCC | Label mapping, augmentation, baseline MLP |
-| Dec 6–9 | Fading models, corrupted sets | Pitch comparison, MFCC validation | Real features in, train, evaluate, ablation |
-| Dec 10–11 | Robustness figures | Start compiling report | Robustness run, demo |
-| Dec 12–13 | Write sections | Merge report | Write sections, final zip |
-| Dec 14 | **Cross-viva:** each person explains the other two roles | | |
-| Dec 15 | **Submit** | | |
-
-## Outputs
-
-- `results/figures/` — confusion matrices, robustness plot, plus each role's report plots
-- `results/tables/` — `metrics_*.csv`, `ablation.csv`, `robustness.csv`
-- `report/` — report source and the final PDF
+Feature vector layout (36 values): columns 1 to 26 are MFCC mean and standard deviation, 27 to 32 are time features, 33 to 36 are pitch features.
