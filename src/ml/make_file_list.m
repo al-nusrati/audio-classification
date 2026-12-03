@@ -35,7 +35,8 @@ end
 
 
 function list = add_urbansound(list, usDir, cfg)
-% ADD_URBANSOUND adds every UrbanSound8K clip, split by its fold number.
+% ADD_URBANSOUND adds the UrbanSound8K clips, split by their fold number.
+% Classes listed in cfg.excludeUSClasses are left out.
 % Clips cut from the same recording are always in the same fold, so using
 % the folds keeps training and test clips separate.
 
@@ -43,7 +44,7 @@ csvFile = dir(fullfile(usDir, '**', 'UrbanSound8K.csv'));
 if isempty(csvFile)
     error('UrbanSound8K.csv not found in %s', usDir);
 end
-meta = readtable(fullfile(csvFile(1).folder, csvFile(1).name));
+meta = readtable(fullfile(csvFile(1).folder, csvFile(1).name), 'VariableNamingRule', 'preserve');
 
 fold1 = dir(fullfile(usDir, '**', 'fold1', '*.wav'));
 if isempty(fold1)
@@ -54,6 +55,11 @@ audioDir = fileparts(fold1(1).folder);     % folder that contains fold1 to fold1
 for i = 1:height(meta)
     fold = meta.fold(i);
     className = meta.class{i};
+
+    % Skip classes that are left out of the dataset
+    if any(strcmp(className, cfg.excludeUSClasses))
+        continue;
+    end
 
     % Label
     if strcmp(className, 'street_music')

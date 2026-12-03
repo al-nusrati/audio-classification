@@ -28,6 +28,7 @@ cfg.classNames = {'Speech', 'Music', 'Noise'};
 
 %% Dataset
 cfg.useChildrenAsSpeech = false;         % set to true only if MUSAN is not used
+cfg.excludeUSClasses = {'children_playing'};   % ambiguous class (human voices), left out
 cfg.musanSegPerFile = 5;                 % 4 s windows taken from each MUSAN file
 cfg.usTrainFolds = 1:8;                  % UrbanSound8K folds for training
 cfg.usValFolds = 9;                      % UrbanSound8K fold for validation
