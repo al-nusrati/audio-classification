@@ -5,20 +5,24 @@ function pf = pitch_features(f0)
 % calculated over the voiced frames only. If no frame is voiced, pf = [0 0 0 0].
 % Owner: Rujman (Role B)
 %
-% STUB: returns zeros(1, 4).
-%
-% TODO (Rujman): replace the stub with
-%   voiced = f0(~isnan(f0));
-%   if isempty(voiced)
-%       pf = [0 0 0 0];
-%   else
-%       voicedRatio = length(voiced) / length(f0);
-%       pf = [mean(voiced) std(voiced) voicedRatio max(voiced) - min(voiced)];
-%   end
-%
 % Why it helps: speech has a medium voiced ratio with a gliding pitch,
 % music has steady pitch levels, noise is mostly unvoiced.
 
-pf = zeros(1, 4);
+f0 = f0(:);
+
+% Keep only the voiced frames (unvoiced frames are NaN)
+voiced = f0(~isnan(f0));
+
+if isempty(voiced)
+    pf = [0 0 0 0];
+    return;
+end
+
+voicedRatio = length(voiced) / length(f0);
+f0Mean = mean(voiced);
+f0Std = std(voiced);
+f0Range = max(voiced) - min(voiced);
+
+pf = [f0Mean f0Std voicedRatio f0Range];
 
 end
