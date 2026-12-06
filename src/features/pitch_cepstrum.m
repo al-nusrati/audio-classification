@@ -4,36 +4,47 @@ function f0 = pitch_cepstrum(x, Fs)
 % It has the same length as pitch_autocorr so the two can be compared.
 % Owner: Rujman (Role B)
 %
-% STUB: returns NaN for every frame.
+% Real cepstrum of one frame:
+%   c = real(ifft(log(abs(fft(frame)))))
+% A voiced frame has harmonics spaced f0 apart in the spectrum. The log
+% spectrum then ripples with period f0, and the inverse FFT turns that
+% ripple into a peak at quefrency q = Fs / f0 samples.
 %
-% TODO (Rujman): replace the stub with the loop below.
-%   cfg = get_config();
-%   frames = frame_signal(x, cfg.winLen, cfg.hopLen);
-%   numFrames = size(frames, 2);
-%   f0 = NaN(numFrames, 1);
-%   w = hamming(cfg.winLen);
-%   minQ = round(Fs / 500);
-%   maxQ = round(Fs / 50);
-%   for k = 1:numFrames
-%       frame = frames(:, k) .* w;
-%       c = real(ifft(log(abs(fft(frame)) + eps)));
-%       [peakValue, peakIndex] = max(c(minQ+1:maxQ+1));
-%       q = minQ + peakIndex - 1;
-%       if peakValue > 0.1                       % voiced decision
-%           f0(k) = Fs / q;
-%       end
-%   end
-%
-% fft is used here for speed. It computes the same sum as DTFS.m from
-% Lab 11, without the 1/N factor: fft(x) = N * DTFS(x). Checking this on
-% one frame is a good point for the report.
-% For the comparison table, test both pitch methods on sine waves with a
-% known frequency, clean and with noise.
+% fft computes the same sum as DTFS.m from Lab 11, without the 1/N factor:
+% fft(x) = N * DTFS(x). check_dtfs_fft.m checks this on one frame.
 
 cfg = get_config();
 frames = frame_signal(x, cfg.winLen, cfg.hopLen);
 numFrames = size(frames, 2);
 
 f0 = NaN(numFrames, 1);
+
+w = hamming(cfg.winLen);
+minQ = round(Fs / 500);              % 500 Hz  -> 32 samples
+maxQ = round(Fs / 50);               % 50 Hz   -> 320 samples
+voicedThreshold = 0.15;              % minimum cepstral peak height (0.1 marked 17% of white-noise frames as voiced)
+silenceThreshold = 1e-4;
+
+for k = 1:numFrames
+    frame = frames(:, k);
+    frame = frame - mean(frame);
+
+    if sum(frame .^ 2) < silenceThreshold
+        continue;
+    end
+
+    frame = frame .* w;                               % 1. window
+    spectrum = abs(fft(frame));                       % 2. magnitude spectrum
+    logSpectrum = log(spectrum + eps);                % 3. log
+    c = real(ifft(logSpectrum));                      % 4. real cepstrum
+
+    % 5. strongest peak inside the allowed quefrency range
+    [peakValue, peakIndex] = max(c(minQ+1:maxQ+1));
+    q = minQ + peakIndex - 1;
+
+    if peakValue > voicedThreshold
+        f0(k) = Fs / q;
+    end
+end
 
 end
