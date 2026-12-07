@@ -1,5 +1,5 @@
 Features,Accuracy,MacroF1
-all,84.81,0.8587
-mfcc,85.43,0.8636
+all,88.15,0.8875
+mfcc,85.06,0.8564
 time,NaN,NaN
-pitch,NaN,NaN
+pitch,71.11,0.7040
