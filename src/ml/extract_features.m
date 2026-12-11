@@ -10,7 +10,21 @@ if nargin < 3
 end
 
 % Filter the clip before extracting features
-xf = apply_filter(x, Fs, cfg.preFilter);
+% Design the required filter and apply it
+filters = design_filters(Fs, false);
+
+switch lower(cfg.preFilter)
+    case 'lpf'
+        filter_type = 'LPF';
+    case 'hpf'
+        filter_type = 'HPF';
+    case 'bpf'
+        filter_type = 'BPF';
+    otherwise
+        error('Unknown preFilter setting: %s', cfg.preFilter);
+end
+
+[xf, ~] = apply_filter(x, filters, filter_type, 'Butterworth');
 
 % MFCC: mean and standard deviation of each coefficient over all frames
 M = mfcc_extract(xf, Fs);

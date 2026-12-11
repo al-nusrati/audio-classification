@@ -34,7 +34,7 @@ tic;
 
 for i = 1:numFiles
     try
-        [x, Fs] = prep_audio(filePaths{i}, starts(i));
+        [x, Fs] = load_audio_clip(filePaths{i}, starts(i));
     catch
         numFailed = numFailed + 1;
         fprintf('  Skipping %s (could not be read)\n', filePaths{i});

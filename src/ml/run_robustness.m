@@ -25,7 +25,7 @@ end
 % Load the clean clips once
 cleanSignals = cell(numFiles, 1);
 for i = 1:numFiles
-    cleanSignals{i} = prep_audio(filePaths{i}, starts(i));
+    [cleanSignals{i}, ~] = load_audio_clip(filePaths{i}, starts(i));
 end
 Fs = cfg.Fs;
 
@@ -40,7 +40,8 @@ for m = 1:numModels
 
         X = zeros(numFiles, cfg.featDim);
         for i = 1:numFiles
-            noisy = add_channel_noise(cleanSignals{i}, channel, cfg.nakagamiM, snr);
+        [noisy, channelInfo] = add_channel_noise( ...
+                                cleanSignals{i}, Fs, channel, snr, cfg.nakagamiM);
             X(i, :) = extract_features(noisy, Fs, cfg);
         end
 
