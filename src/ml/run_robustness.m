@@ -1,7 +1,7 @@
 function accuracy = run_robustness(model, filePaths, labels, starts, cfg)
 % RUN_ROBUSTNESS measures accuracy against SNR for every channel model
 % (AWGN, Rayleigh, Nakagami-m). Each test clip is corrupted with
-% add_channel_noise (Musab), its features are extracted again and it is
+% corrupt_clip (add_channel_noise, Musab), its features are extracted again and it is
 % classified with the trained model.
 %   accuracy : numModels x numSNR matrix (0 to 1)
 % Saves results/tables/robustness.csv and results/figures/robustness_snr.png
@@ -40,8 +40,7 @@ for m = 1:numModels
 
         X = zeros(numFiles, cfg.featDim);
         for i = 1:numFiles
-        [noisy, channelInfo] = add_channel_noise( ...
-                                cleanSignals{i}, Fs, channel, snr, cfg.nakagamiM);
+            noisy = corrupt_clip(cleanSignals{i}, Fs, channel, snr, cfg);
             X(i, :) = extract_features(noisy, Fs, cfg);
         end
 

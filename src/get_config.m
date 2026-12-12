@@ -21,6 +21,7 @@ cfg.mfccCols = 1:26;                     % MFCC mean (13) and std (13)
 cfg.timeCols = 27:32;                    % ZCR, RMS and energy, mean and std
 cfg.pitchCols = 33:36;                   % f0 mean, f0 std, voiced ratio, f0 range
 cfg.preFilter = 'hpf';                   % filter applied before feature extraction
+cfg.filterMethod = 'Butterworth';        % 'Butterworth' or 'FIR' (design_filters, Musab)
 cfg.pitchMethod = 'autocorr';            % 'autocorr' or 'cepstrum'
 
 %% Classes (label 1 = Speech, 2 = Music, 3 = Noise)

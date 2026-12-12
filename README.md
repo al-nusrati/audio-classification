@@ -64,17 +64,17 @@ Figures are saved in `results/figures/` and tables in `results/tables/`.
 
 ## Pipeline
 
-1. `prep_audio.m` (A): converts the file to mono, resamples to 16 kHz, pads or trims to 4 s and normalises. Output: 64000 x 1 signal.
-2. `apply_filter.m` (A): applies the pre-filter set in `cfg.preFilter` (high-pass).
+1. `load_audio_clip.m` and `prep_audio.m` (A): read the 4 s window, convert to mono, resample to 16 kHz, pad or trim to 4 s and normalise. Output: 64000 x 1 signal.
+2. `apply_prefilter.m` (C) with `design_filters.m` and `apply_filter.m` (A): applies the filter set in `cfg.preFilter` (high-pass) with the method in `cfg.filterMethod` (Butterworth), zero phase.
 3. Feature extraction on the filtered signal:
    - `mfcc_extract.m` (B): 13 x 398 MFCC matrix, summarised as mean and standard deviation (26 values).
-   - `time_features.m` (A): ZCR, RMS and energy, mean and standard deviation (6 values).
+   - `time_features.m` (A): ZCR, RMS and energy per frame, summarised in `extract_features` as mean and standard deviation (6 values).
    - `pitch_autocorr.m` and `pitch_features.m` (B): pitch track summarised into 4 values.
 4. `extract_features.m` (C): joins the three groups into one 1 x 36 feature vector.
 5. `build_dataset.m` (C): builds the feature matrix for every clip, with `augment.m` applied to the training set.
 6. `train_model.m` (C): standardises the features and trains an MLP with hidden layers [64 32].
 7. `evaluate_model.m` (C): confusion matrix, precision, recall and F1 on the test set.
-8. `run_robustness.m` (C): adds fading and AWGN with `add_channel_noise.m` (A) over a range of SNR values and plots accuracy against SNR.
+8. `run_robustness.m` (C): adds fading and AWGN with `corrupt_clip.m` (C), which calls `add_channel_noise.m` (A), over a range of SNR values and plots accuracy against SNR.
 9. `demo.m` (C): classifies a single clip and shows its waveform, spectrogram, MFCCs and class scores.
 
 ## Interface contracts
@@ -84,16 +84,19 @@ Shared values are in `src/get_config.m`. Shared framing is in `src/frame_signal.
 
 | Function | Owner | Signature | Returns |
 |---|---|---|---|
-| `prep_audio` | A | `[x, Fs] = prep_audio(filePath, startSec)` | 64000 x 1, Fs = 16000, peak at most 1 |
-| `design_filters` | A | `F = design_filters(Fs)` | struct with `.lpf`, `.hpf`, `.bpf`, each with `.b` and `.a` |
-| `apply_filter` | A | `y = apply_filter(x, Fs, type)` | same size as x |
-| `time_features` | A | `tf = time_features(x, Fs)` | 1 x 6: `[zcr_mu zcr_sd rms_mu rms_sd en_mu en_sd]` |
-| `add_channel_noise` | A | `y = add_channel_noise(x, model, param, snr)` | same size as x; model is `awgn`, `rayleigh` or `nakagami` |
+| `prep_audio` | A | `[x, Fs, info] = prep_audio(audio, Fs_in)` | 64000 x 1, Fs = 16000, peak 0.99; `audio` is a file path or samples |
+| `load_audio_clip` | A | `[x, Fs, info] = load_audio_clip(filePath, startSec)` | 4 s window from `startSec`, through `prep_audio` |
+| `design_filters` | A | `F = design_filters(Fs, makePlots)` | `F.LPF`, `F.HPF`, `F.BPF`, each with `.Butterworth` and `.FIR` (`.b`, `.a`) |
+| `apply_filter` | A | `[y, info] = apply_filter(x, F, type, method)` | same size as x; type `LPF`/`HPF`/`BPF`, method `Butterworth`/`FIR`, zero phase |
+| `time_features` | A | `T = time_features(x, Fs, frameSec, hopSec)` | struct: `T.zcr`, `T.rms`, `T.energy`, one value per frame (398) |
+| `add_channel_noise` | A | `[y, info] = add_channel_noise(x, Fs, channel, snr, m)` | same size as x; channel `awgn`/`rayleigh`/`nakagami`, 50 ms block fading |
 | `pitch_autocorr` | B | `f0 = pitch_autocorr(x, Fs)` | 398 x 1, Hz, NaN for unvoiced frames |
 | `pitch_cepstrum` | B | `f0 = pitch_cepstrum(x, Fs)` | 398 x 1, Hz, NaN for unvoiced frames |
 | `pitch_features` | B | `pf = pitch_features(f0)` | 1 x 4: `[mean std voiced_ratio range]` |
 | `pitch_shift` | B | `y = pitch_shift(x, Fs, semitones)` | same size as x |
 | `mfcc_extract` | B | `M = mfcc_extract(x, Fs)` | 13 x 398 |
+| `apply_prefilter` | C | `xf = apply_prefilter(x, Fs, cfg)` | same size as x |
+| `corrupt_clip` | C | `y = corrupt_clip(x, Fs, channel, snr, cfg)` | same size as x; a silent clip is returned unchanged |
 | `extract_features` | C | `f = extract_features(x, Fs, cfg)` | 1 x 36 |
 | `build_dataset` | C | `[X, y] = build_dataset(filePaths, labels, doAugment, starts)` | one row of 36 features per clip, labels 1, 2 or 3 |
 

@@ -10,29 +10,17 @@ if nargin < 3
 end
 
 % Filter the clip before extracting features
-% Design the required filter and apply it
-filters = design_filters(Fs, false);
-
-switch lower(cfg.preFilter)
-    case 'lpf'
-        filter_type = 'LPF';
-    case 'hpf'
-        filter_type = 'HPF';
-    case 'bpf'
-        filter_type = 'BPF';
-    otherwise
-        error('Unknown preFilter setting: %s', cfg.preFilter);
-end
-
-[xf, ~] = apply_filter(x, filters, filter_type, 'Butterworth');
+xf = apply_prefilter(x, Fs, cfg);
 
 % MFCC: mean and standard deviation of each coefficient over all frames
 M = mfcc_extract(xf, Fs);
 mfccMean = mean(M, 2)';
 mfccStd = std(M, 0, 2)';
 
-% Time-domain features
-tf = time_features(xf, Fs);
+% Time-domain features: time_features returns one value per frame,
+% summarised here as mean and standard deviation over all frames
+T = time_features(xf, Fs, cfg.winLen / cfg.Fs, cfg.hopLen / cfg.Fs);
+tf = [mean(T.zcr) std(T.zcr) mean(T.rms) std(T.rms) mean(T.energy) std(T.energy)];
 
 % Pitch features
 if strcmp(cfg.pitchMethod, 'cepstrum')

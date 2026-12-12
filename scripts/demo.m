@@ -31,7 +31,7 @@ end
 [x, Fs] = prep_audio(filePath);
 condition = 'clean';
 if nargin >= 3
-    x = add_channel_noise(x, channel, cfg.nakagamiM, snr);
+    x = corrupt_clip(x, Fs, channel, snr, cfg);
     condition = sprintf('%s, SNR = %d dB', channel, snr);
 end
 
@@ -41,7 +41,7 @@ f = extract_features(x, Fs, cfg);
 
 % Time vector and MFCCs for plotting
 t = (0:length(x)-1) / Fs;
-M = mfcc_extract(apply_filter(x, Fs, cfg.preFilter), Fs);
+M = mfcc_extract(apply_prefilter(x, Fs, cfg), Fs);
 
 figure('Name', 'Audio Classification Demo');
 

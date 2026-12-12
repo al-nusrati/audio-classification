@@ -18,7 +18,7 @@ for i = 1:length(cfg.augSemitones)
 end
 
 % Noisy copy
-augSignals{end+1} = add_channel_noise(x, 'awgn', [], cfg.augSNR);
+augSignals{end+1} = corrupt_clip(x, Fs, 'awgn', cfg.augSNR, cfg);
 
 % Time shifted copy, random delay D in samples
 maxShift = round(cfg.augMaxShift * Fs);
